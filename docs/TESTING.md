@@ -12,4 +12,4 @@
 8. **Walkabout:** ladders at both ends, deck, railings, handbrake, brake release.
 9. Save, reload, and check that the water level and lamps come back.
 
-If something is wrong, the useful file is `Player.log`; lines from this mod start with `[S282 Aux Tender]`.
+If something is wrong, the useful file is `Player.log`; search it for `AuxTender`.
