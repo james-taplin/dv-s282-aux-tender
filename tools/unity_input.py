@@ -62,6 +62,15 @@ def main():
     m = native(SCALER + '/tender_water')
     write(W / 'stock' / m['file'], 'tender_water', m['materials'], scaler)
 
+    x0, x1, y0, y1, z0, z1 = geo['beam']
+    half, crown = geo['pocket']
+
+    def block(a, b, low):
+        # Solid parts of the beam. The pocket stays open: the game looks for the
+        # next car along a ray through it, and must not find this car instead.
+        return dict(name='Oak beam', position=[0, 0, 0], rotation=[0, 0, 0, 1],
+                    center=[(a + b) / 2, (low + y1) / 2, (z0 + z1) / 2], size=[b - a, y1 - low, z1 - z0])
+
     shift = geo['handbrakeShift']
     brake = pose(EXT + 'HandbrakeEU3-TenderOverride')
     brake['position'] = [*brake['position'][:2], brake['position'][2] + shift]
@@ -75,7 +84,8 @@ def main():
         handbrake=brake, brakeRelease=pose(EXT + 'BrakeCylinderRelease'),
         hatch=pose(HATCH) | dict(position=nodes[HATCH]['position']), hatchBoxes=boxes,
         hatchBlocker=pose(HATCH + '/WaterRefillBlocker'), ladders=ladders,
-        water=nodes[SCALER]['position']), indent=1))
+        water=nodes[SCALER]['position'], beamFace=z1,
+beams=[block(x0, -half, y0), block(half, x1, y0), block(-half, half, crown)]), indent=1))
     print(f'{len(meshes)} meshes, capacity {np.floor(geo["volume"] / 1000) * 1000:.0f} L')
 
 

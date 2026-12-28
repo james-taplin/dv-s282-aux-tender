@@ -592,7 +592,7 @@ def main():
     litres = volume()
     print(f'plated volume {litres:.0f} L')
     (OUT / 'geometry.json').write_text(json.dumps(dict(
-        meshes=done, volume=litres, frontCoupler=FRONT_COUPLER, rearCoupler=-8.423, beam=BEAM, mid=MID,
+        meshes=done, volume=litres, frontCoupler=FRONT_COUPLER, rearCoupler=-8.423, beam=BEAM, pocket=POCKET, mid=MID,
         handbrakeShift=WALL_F + .23), indent=1))
 
 

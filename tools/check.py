@@ -1,0 +1,137 @@
+"""Check the exported car against what the game, Car Loader and Car Changer need.
+
+check.py [mod folder]   (default: build/pack)
+"""
+import json
+import sys
+from pathlib import Path
+
+import UnityPy
+
+ROOT = Path(__file__).resolve().parent.parent
+FOLDER = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build/pack'
+ID = 'S282_AuxTender'
+spec = json.loads((ROOT / 'work/unity/build.json').read_text())
+env = UnityPy.load(str(FOLDER / 'ccl_bundle'))
+
+
+class Node:
+    def __init__(self, go, at=(0, 0, 0)):
+        self.name, self.active, self.children, self.parts = go.m_Name, go.m_IsActive, {}, []
+        transform = None
+        for c in go.m_Component:
+            part = c.component if hasattr(c, 'component') else c[1]
+            if part.type.name == 'Transform':
+                transform = part.read()
+            else:
+                self.parts.append((part.type.name, part))
+        p = transform.m_LocalPosition
+        self.local = (p.x, p.y, p.z)
+        self.z = at[2] + p.z      # enough: nothing checked here sits under a turned parent
+        for child in transform.m_Children:
+            node = Node(child.read().m_GameObject.read(), (0, 0, self.z))
+            self.children.setdefault(node.name, node)
+            self.children.setdefault((node.name, len(self.children)), node)
+
+    def __getitem__(self, path):
+        node = self
+        for name in path.split('/'):
+            assert name in node.children, f'missing {path} (at {name})'
+            node = node.children[name]
+        return node
+
+    def walk(self):
+        yield self
+        for key, node in self.children.items():
+            if not isinstance(key, tuple) or self.children[node.name] is not node:
+                yield from node.walk()
+
+    def get(self, kind):
+        """Built-in components by type, scripts by class name; as raw data."""
+        for name, part in self.parts:
+            if name == kind:
+                yield part.read()
+            elif name == 'MonoBehaviour':
+                script = part.deref().read(check_read=False).m_Script.read().m_ClassName
+                if script == kind:
+                    yield part.deref().read_typetree()
+
+    def one(self, kind):
+        found = list(self.get(kind))
+        assert len(found) == 1, f'{self.name}: {len(found)} x {kind}'
+        return found[0]
+
+
+prefabs = {o.peek_name().lower(): o for o in env.objects if o.type.name == 'GameObject' and o.peek_name().startswith(ID)}
+car = Node(prefabs[f'{ID}_template'.lower()].read())
+ext = Node(next(o for name, o in prefabs.items() if 'interactables' in name and 'explod' not in name).read())
+nodes, inside = list(car.walk()), list(ext.walk())
+count = lambda where, kind: sum(len(list(n.get(kind))) for n in where)
+near = lambda a, b, tol=.002: abs(a - b) < tol
+checks = []
+
+
+def check(name, ok, note=''):
+    checks.append(ok)
+    print(('ok    ' if ok else 'FAIL  ') + name + (f'  ({note})' if note != '' else ''))
+
+
+# Water, service and hatch
+water = car['[sim]/water'].one('ResourceContainerProxy')
+check('water only, spawns full', count(nodes, 'ResourceContainerProxy') == 1 and
+      water['capacity'] == water['defaultValue'] == spec['capacity'], f"{water['capacity']:.0f} L")
+check('no coal in the simulation', not [n.name for n in car['[sim]'].walk() if 'coal' in n.name.lower()])
+check('one service collider, on the main box', count(nodes, 'ServiceCollider') == 1 and
+      count([car['[colliders]/[collision]/Cube']], 'ServiceCollider') == 1)
+receivers = [n for n in inside if list(n.get('LocoResourceReceiverProxy'))]
+check('one filling point, for water', len(receivers) == 1 and
+      receivers[0].one('LocoResourceReceiverProxy')['resourceType'] == 20 and
+      receivers[0].one('BoxCollider').m_IsTrigger)
+check('one working hatch', count(inside, 'LeverProxy') == 1 and
+      ext['TenderShaft/C_TenderShaft'].one('InteractablePortFeederProxy')['portId'] == 'hatch.EXT_IN')
+check('handbrake and brake release', '[brake s282]' in ext.children and '[brake release]' in ext.children)
+
+# Couplers and beam
+front, rear = car['[coupler_rig_front]'], car['[coupler_rig_rear]']
+check('couplers', near(front.z + .249, spec['front']) and near(rear.z - .249, spec['rear']),
+      f'front {front.z + .249:.3f}, rear {rear.z - .249:.3f}')
+check('front holders empty, rear buffers fitted',
+      all(not list(front['Buffer_F' + s].get('MeshFilter')) and list(rear['Buffer_R' + s].get('MeshFilter')) for s in 'LR'))
+sides = [next(rear['Buffer_R' + s].get('MeshFilter')).m_Mesh.read().m_LocalAABB.m_Center.x for s in 'LR']
+check('each rear buffer follows its own side', sides[0] > .5 and sides[1] < -.5)
+anchors = [front['BuffersAndChainRig/buffer anchor ' + s].local for s in ('left', 'right')]
+check('front anchors', near(anchors[0][0], -.864) and near(anchors[1][0], .864) and anchors[0][2] > .3, anchors[0][2])
+boxes = [(b.m_Center, b.m_Size) for n in car['[colliders]/[collision]'].walk() if n.name == 'Oak beam' for b in n.get('BoxCollider')]
+check('beam is solid to its face', len(boxes) == 3 and all(near(c.z + s.z / 2, spec['beamFace']) for c, s in boxes))
+check('beam leaves the coupling scan clear', not any(
+    abs(c.x) < s.x / 2 and abs(1.05 - c.y) < s.y / 2 for c, s in boxes))
+check('beam lines up with buffers', all(any(abs(x - c.x) < s.x / 2 and abs(1.05 - c.y) < s.y / 2 for c, s in boxes)
+                                        for x in (-.864, .864)))
+
+# Body, pipes, lamp and the names Car Changer looks for
+for path in ('LocoS282B_Body/LOD0/s282_tender', 'LocoS282B_Body/LOD0/s282_tender_cab',
+             'LocoS282B_Headlights/RearSide/ext headlights_glass_R', 'LocoS282B_Headlights/RearSide/HeadlightRightHigh/Glare',
+             'LocoS282B_Headlights/RearSide/HeadlightRightLow/Glare'):
+    check(path, any(n for n in [car[path]] if list(n.get('MeshRenderer'))))
+for path in ('Coal&Water/I_TenderCoal/coal1', 'Coal&Water/I_TenderWater/tender_water_scaler/tender_water', 'TenderShaft/C_TenderShaft/model'):
+    check(path, bool(list(ext[path].get('MeshRenderer'))))
+check('dummy coal hidden', not ext['Coal&Water/I_TenderCoal'].active)
+check('pipes hidden until coupled', not car['[aux water pipes]'].active)
+check('body has four LODs', len(car['LocoS282B_Body'].one('LODGroup').m_LODs) == 4)
+lights = car['LocoS282B_Headlights'].one('HeadlightsMainControllerProxy')
+check('lamp wiring', lights['headlightControlRearId'] == 'headlightsControlRear.EXT_IN' and lights['powerFuseId'] == 'fusebox.ELECTRONICS_MAIN')
+
+# Every material must be one the game can supply
+wanted = {r['ReplacementName'] for n in nodes + inside for g in n.get('MaterialGrabberRenderer') for r in g['Replacements']}
+known = {'LocoS282B_Body', 'LocoS282A_Interior', 'LocoS282B_TenderWater', 'headlights', 'headlights_lit', 'HeadlightsGlare', 'SleeperNew'}
+check('game materials', wanted <= known, ', '.join(sorted(wanted)))
+# (Car Loader throws the placeholder bogies away and fits the game's own.)
+placeholder = {id(n) for end in 'FR' for n in car['Bogie' + end].walk()}
+bare = [n.name for n in nodes + inside if id(n) not in placeholder and list(n.get('MeshRenderer')) and not list(n.get('MaterialGrabberRenderer'))]
+check('every visible part has a game material', not bare, bare or '')
+
+info = json.loads((FOLDER / 'Info.json').read_text())
+if 'AssemblyName' in info:
+    check('DLL beside the bundle', (FOLDER / info['AssemblyName']).exists() and info['Id'] == ID)
+print(f'{sum(checks)}/{len(checks)} passed, bundle {(FOLDER / "ccl_bundle").stat().st_size / 1e6:.2f} MB')
+sys.exit(not all(checks))

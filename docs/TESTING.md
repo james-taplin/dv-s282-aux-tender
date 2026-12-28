@@ -1,0 +1,15 @@
+# First test in the game
+
+1. Spawn an S282 with its tender, then an S282 Aux Tender behind it, oak beam towards the engine.
+2. **Beam:** couple and tighten. The tender's buffers should rest on the oak, slightly squashed, not sunk into it.
+   Push it gently, then try a tight curve.
+3. **Pipes:** hidden when uncoupled, there when coupled, gone again when uncoupled.
+4. **Water:** the aux starts full. Use some water from the main tender and watch it refill from the aux.
+5. **Lights:** rear lights on. Only the aux should be lit. Uncouple it, and the main tender's should come back.
+   Try once with automatic headlights on in the settings.
+6. **Lamps:** in Car Changer's radio mode the aux should offer Triple Lamps and not Euro Tender.
+7. **Service:** open the hatch and fill it at a water tower. Then try a service station.
+8. **Walkabout:** ladders at both ends, deck, railings, handbrake, brake release.
+9. Save, reload, and check that the water level and lamps come back.
+
+If something is wrong, the useful file is `Player.log`; lines from this mod start with `[S282 Aux Tender]`.
