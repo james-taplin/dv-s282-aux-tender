@@ -10,7 +10,10 @@ What changes:
   * the rear deck, its lip and its railings carry on forward to that bulkhead,
     using the deck, lip and rail areas of the LocoS282B_Body atlas, with riveted
     cover strips over the plate joints;
-  * two water/steam pipes run forward from under the front bulkhead.
+  * a worn oak beam, in the game's sleeper timber, stands in for front buffers
+    and the front coupling sits closer in than a normal one;
+  * two water/steam pipes run forward from under the front bulkhead, kept as
+    their own meshes so they can be hidden when nothing is being fed.
 Coordinates are car space: x right, y up, z forward, metres.
 """
 import json
@@ -30,6 +33,10 @@ NEW_DECK = -5.72                 # new plates start here: ahead of this the stoc
                                  # deck is stained dark where the coal slope stood
 FRONT_PANEL = -.98               # last deck plate, mirrored from the rear end
 EVEN = (-7.42, -6.88)            # the evenly toned stretch of stock deck
+CLOSER = .20                     # how much tighter than normal the front couples
+FRONT_COUPLER = 2 * MID + 8.423 - CLOSER
+BEAM = (-1.45, 1.45, .87, 1.29, .15, .375)  # x, y, z of the oak front beam
+POCKET = (.40, 1.15)             # half width and top of its drawgear pocket
 INNER, OUTER = 1.395, 1.493      # faces of the left side sheet; the stock right
 RIGHT = .004                     # one stands this much further out
 BODY, CAB = 'LocoS282B_Body', 'LocoS282A_Interior'
@@ -250,9 +257,8 @@ def carry_forward(part):
     return out
 
 
-def rebuild(stock, detail):
-    """Aux tender body from any stock LOD or collider with the same layout.
-    detail: True = cover strips and pipes, False = strips only, None = neither."""
+def rebuild(stock, straps=True):
+    """Aux tender body from any stock LOD or collider with the same layout."""
     shell, rest = split_shell(components(stock))
     atlas = rebuild.atlas
     out = []
@@ -281,7 +287,10 @@ def rebuild(stock, detail):
             out += carry_forward(part)
             continue
         out.append(part)
-        if hi[2] < -7 and not is_ladder(lo, hi) and not is_lamp(lo, hi):
+        if hi[2] < -7 and lo[2] > -8.2 and not is_ladder(lo, hi) and not is_lamp(lo, hi):
+            if hi[2] - lo[2] > .5 and hi[0] < .45 and hi[1] < 1.25:
+                part = part.copy()  # drawgear casting: set back with the coupling
+                part[:, :, 2] = np.maximum(part[:, :, 2], np.where(part[:, :, 2] < -7.8, lo[2] + CLOSER, -99))
             front.append(part)
     out.append(hide_lamp_patch(mirror(join(*front))))
 
@@ -289,15 +298,13 @@ def rebuild(stock, detail):
     out.append(atlas.side_lip(-4.939, SLAB_F))
     out.append(atlas.deck_panel(FRONT_PANEL, SLAB_F, 2 * MID - FRONT_PANEL, SLAB_R, DECK))
     joints = np.linspace(NEW_DECK, FRONT_PANEL, 6)
-    if detail is None:
+    if not straps:
         out.append(atlas.even_deck(NEW_DECK, FRONT_PANEL, .1, DECK))
     else:
         for i, (a, b) in enumerate(zip(joints, joints[1:])):
             out.append(atlas.even_deck(a, b, (.05, .62, .30, .93, .47)[i], DECK, i % 2 == 1))
         for at in joints:
             out.append(atlas.strip((-INNER, DECK, at), (INNER + RIGHT, DECK, at), .11, (0, 1, 0)))
-    if detail:
-        out.append(pipes(12))
     return join(*out)
 
 
@@ -390,8 +397,8 @@ PIPES = (  # x, radius: large water feed on one side, lagged steam pipe on the o
 def pipe_path(x):
     """Bolster face, over the leading axle, sag through the gap, and up under
     the footboard of the tender in front."""
-    return [(x, .84, -.80), (x, .84, -.30), (x, .83, -.05), (x, .70, .22), (x, .625, .56), (x, .70, .90),
-            (x, .83, 1.17), (x, .84, 1.42), (x, .84, 1.90)]
+    return [(x, .84, -.80), (x, .84, -.30), (x, .83, -.05), (x, .70, .22), (x, .625, .46), (x, .70, .70),
+            (x, .83, 1.17 - CLOSER), (x, .84, 1.42 - CLOSER), (x, .84, 1.90 - CLOSER)]
 
 
 def pipes(sides):
@@ -415,6 +422,86 @@ def pipes(sides):
         out.append(tube([(x, .84, -.24), (x, .84, -.20)], r * 1.3, RUST, sides))
         out.append(tube([(x, .84 + r, -.22), (x + 1e-4, 1.09, -.2201)], .013, RUST, 6, caps=False))
     return join(*out)
+
+
+# ---- oak beam ---------------------------------------------------------------
+
+WOOD = 'SleeperNew'
+# Rows of the sleeper texture, in its 1024 px: a worn top between the two chair
+# marks, a dark side, and an end. The scale matches the real sleeper both ways.
+TOP, SIDE, END = (292, 740, 592, 720), (110, 920, 482, 584), (965, 1018, 612, 700)
+
+
+def grain(patch, a, b, flip=False):
+    """Texture point: a runs along the patch 0..1, b from its lower edge up."""
+    x0, x1, y0, y1 = patch
+    return ((x0 + (x1 - x0) * a) / 1024, 1 - (y1 + (y0 - y1) * (1 - b if flip else b)) / 1024)
+
+
+def timber(x0, x1, y0, y1, z0, z1, chamfer=0, face=None, caps=(True, True), under=True):
+    """Squared timber lying along x. face(x, y) maps its front; the rest is dark."""
+    c, out = chamfer, []
+    span = lambda x: (x - x0) / 2.9 % 1.0001
+
+    def strip(p, q, patch=None):
+        ys = (0, min(1, np.hypot(q[0] - p[0], q[1] - p[1]) / .32))
+        uv = [grain(SIDE, span(x), v) for v in ys for x in (x0, x1)] if patch is None else \
+             [patch(x, y) for y in (p[0], q[0]) for x in (x0, x1)]
+        # p to q runs up the front, or away from it along the top
+        out.append(quad([(x0, *p), (x0, *q), (x1, *q), (x1, *p)][::-1], [uv[0], uv[2], uv[3], uv[1]][::-1]))
+
+    face = face or (lambda x, y: grain(SIDE, span(x), (y - y0) / max(y1 - y0, .32)))
+    strip((y0 + c, z1), (y1 - c, z1), face)
+    strip((y1, z1 - c), (y1, z0))
+    if under:
+        strip((y0, z0), (y0, z1 - c))
+    if c:
+        strip((y1 - c, z1), (y1, z1 - c), face)
+        strip((y0, z1 - c), (y0 + c, z1), face)
+    ring = [(y0, z0), (y1, z0), (y1, z1 - c), (y1 - c, z1), (y0 + c, z1), (y0, z1 - c)]
+    ring = [r for i, r in enumerate(ring) if r != ring[i - 1]]
+    for x, sign, on in ((x0, -1, caps[0]), (x1, 1, caps[1])):
+        if not on:
+            continue
+        for i in range(1, len(ring) - 1):
+            tri = [ring[0], ring[i], ring[i + 1]]
+            v = np.array([(x, *r, sign, 0, 0, *grain(END, (r[1] - z0) / (z1 - z0), (r[0] - y0) / (y1 - y0)))
+                          for r in tri])
+            n = np.cross(v[1, :3] - v[0, :3], v[2, :3] - v[0, :3])
+            out.append((v if n[0] * sign > 0 else v[::-1])[None])
+    return join(*out)
+
+
+def oak_beam(level):
+    """Full-width beam with a pocket for hook, chain and hose, on two packings."""
+    x0, x1, y0, y1, z0, z1 = BEAM
+    half, crown = POCKET
+    face = lambda x, y: grain(TOP, 1 - abs(x) / x1, (y - y0) / (y1 - y0))
+    c = .018 if level == 0 else 0
+    if level > 1:
+        parts = [timber(x0, 0, y0, y1, z0, z1, 0, face, (True, False)),
+                 timber(0, x1, y0, y1, z0, z1, 0, face, (False, True))]
+    else:
+        parts = [timber(x0, -half, y0, y1, z0, z1, c, face), timber(half, x1, y0, y1, z0, z1, c, face),
+                 timber(-half, 0, crown, y1, z0, z1, c, face, (False, False)),
+                 timber(0, half, crown, y1, z0, z1, c, face, (False, False))]
+    for side in (-1, 1):
+        a, b = sorted((side * .56, side * 1.18))
+        parts.append(timber(a, b, .885, 1.20, -.165, z0))
+    bolts = []
+    if level < 2:
+        sides = 6
+        for x in (-1.14, -.58, .58, 1.14):
+            bolts.append(tube([(x, 1.08, z1 - .002), (x, 1.08, z1 + .010)], .050, RUST, 14 if level == 0 else 6))
+            bolts.append(tube([(x, 1.08, z1 + .010), (x, 1.08, z1 + .034)], .030, STEEL, sides))
+    return [(WOOD, join(*parts))] + ([(BODY, join(*bolts))] if bolts else [])
+
+
+def beam_block():
+    x0, x1, y0, y1, z0, z1 = BEAM
+    half, crown = POCKET
+    return join(timber(x0, -half, y0, y1, -.165, z1), timber(half, x1, y0, y1, -.165, z1),
+                timber(-half, half, crown, y1, z0, z1))
 
 
 # ---- distant model and helpers -------------------------------------------------
@@ -480,30 +567,32 @@ def main():
     lod0 = mesh(root + 'LOD0/s282_tender')
     rebuild.atlas = Atlas(split_shell(components(lod0))[0])
     done = [
-        save('body_LOD0', [(BODY, rebuild(lod0, True))]),
-        save('body_LOD1', [(BODY, join(rebuild(mesh(root + 'LOD1/s282_tender_LOD1'), False), pipes(6)))]),
-        save('body_LOD2', [(BODY, join(rebuild(mesh(root + 'LOD2/s282_tender_LOD2'), None), pipes(4)))]),
+        save('body_LOD0', [(BODY, rebuild(lod0))]),
+        save('body_LOD1', [(BODY, rebuild(mesh(root + 'LOD1/s282_tender_LOD1')))]),
+        save('body_LOD2', [(BODY, rebuild(mesh(root + 'LOD2/s282_tender_LOD2'), straps=False))]),
         save('body_LOD3', [(BODY, far_shell(mesh(root + 'LOD3/s282_tender_LOD3')))])]
+    # Separate, so the game can show the feed pipes only while water is on tap.
+    done += [save(f'pipes_LOD{lod}', [(BODY, pipes(sides))]) for lod, sides in enumerate((12, 6, 4))]
     for lod, suffix in ((0, ''), (1, '_LOD1')):
         stems = mesh(f'{root}LOD{lod}/s282_tender_buffer_stems{suffix}')
-        done.append(save(f'stems_LOD{lod}', [(BODY, join(stems, mirror(stems)))]))
+        done.append(save(f'stems_LOD{lod}', [(BODY, stems)]))
         # The handbrake column and its fixings, moved up to the new front wall.
         column = [c for c in components(mesh(f'{root}LOD{lod}/s282_tender_cab{suffix}'))
                   if bounds(c)[0][0] > -1.09 and bounds(c)[1][0] < -.81 and bounds(c)[0][1] > 1.3]
         column = join(*column)
         column[:, :, 2] += WALL_F + .23
         done.append(save(f'cab_LOD{lod}', [(CAB, column)]))
+    done += [save(f'beam_LOD{lod}', oak_beam(lod)) for lod in range(3)]
     for side in ('RL', 'RR'):
         head = mesh(f'LocoS282B/[buffers]/Buffer_{side}')
         done.append(save(f'Buffer_{side}', [(BODY, head)]))
-        done.append(save(f'Buffer_{side.replace("R", "F", 1)}', [(BODY, mirror(head))]))
     for kind, name in (('walkable', 'player'), ('items', 'items')):
-        soup = rebuild(mesh(f'LocoS282B/[colliders]/[{kind}]/MeshCollider', 'MeshCollider'), None)
-        done.append(save(f'collider_{kind}', [('', dedupe(soup))]))
+        soup = rebuild(mesh(f'LocoS282B/[colliders]/[{kind}]/MeshCollider', 'MeshCollider'), straps=False)
+        done.append(save(f'collider_{kind}', [('', dedupe(join(soup, beam_block())))]))
     litres = volume()
     print(f'plated volume {litres:.0f} L')
     (OUT / 'geometry.json').write_text(json.dumps(dict(
-        meshes=done, volume=litres, frontCoupler=2 * MID + 8.423, rearCoupler=-8.423, mid=MID,
+        meshes=done, volume=litres, frontCoupler=FRONT_COUPLER, rearCoupler=-8.423, beam=BEAM, mid=MID,
         handbrakeShift=WALL_F + .23), indent=1))
 
 

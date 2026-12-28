@@ -31,18 +31,34 @@ def moved(file, dz, out):
     return str(R / out)
 
 
-def aux(lod=0):
+tex['SleeperNew'] = str(W / 'stock/SleeperNew_d.png')
+
+
+def aux(lod=0, pipes=True):
     parts = [dict(file=str(W / 'geometry' / m['file']), materials=m['materials']) for m in geo['meshes']
-             if m['name'].endswith(f'LOD{lod}') or m['name'].startswith('Buffer_')]
+             if (m['name'].endswith(f'LOD{lod}') or m['name'].startswith('Buffer_'))
+             and (pipes or not m['name'].startswith('pipes'))]
     shift = geo['handbrakeShift']
     for f, mats, p in stock_parts(True):
         parts.append(dict(file=moved(f, shift, 'hb_' + f) if 'Handbrake' in p else str(W / 'stock' / f), materials=mats))
+    # Front hook, chain and hose: the rear set turned round on the front rig.
+    turn = np.array((-1, 1, -1.))
+    for f, mats, p in stock_parts(True):
+        if '[buffers]' in p:
+            d = dict(np.load(W / 'stock' / f))
+            d['p'] = d['p'] * turn + (0, 0, geo['frontCoupler'] - .249 - 8.1749)
+            d['n'] = d['n'] * turn
+            np.savez(R / ('front_' + f), **d)
+            parts.append(dict(file=str(R / ('front_' + f)), materials=mats))
     return parts
 
 
 def ahead():
     dz = geo['frontCoupler'] - geo['rearCoupler']
-    return [dict(file=moved(f, dz, 'ahead_' + f), materials=m) for f, m, _ in stock_parts(False)]
+    # Its buffers squash until they rest on the beam face.
+    squash = geo['beam'][5] - (dz - 8.480)
+    return [dict(file=moved(f, dz + (squash if '/Buffer_R' in p else 0), 'ahead_' + f), materials=m)
+            for f, m, p in stock_parts(False)]
 
 
 def view(name, eye, at, **k):
@@ -50,7 +66,7 @@ def view(name, eye, at, **k):
 
 
 SCENES = dict(
-    alone=(lambda: aux(), [
+    alone=(lambda: aux(pipes=False), [
         view('aux_front', [4.6, 3.9, 6.0], [0, 1.6, -2.4], lens=38),
         view('aux_top', [5.2, 8.2, -9.5], [0, 2.4, -3.9], lens=40),
         view('aux_face', [0, 1.8, 12], [0, 1.8, 0], ortho=5.2),
@@ -61,14 +77,14 @@ SCENES = dict(
         view('pair_side', [20, 1.8, .5], [0, 1.8, .5], ortho=10),
         view('pair_gap', [3.4, 1.0, 1.4], [0, .95, .55], lens=30),
         view('pair_gap_l', [-3.2, 1.4, .2], [0, .95, .6], lens=30),
-        view('pair_34', [8.5, 4.2, 9], [0, 1.4, 0.5], lens=36)]),
+        view('pair_hook', [1.0, .35, 1.5], [0, .95, .2], lens=24)]),
     close=(lambda: aux(), [
         view('c_corner', [2.6, 3.9, .9], [.9, 3.05, -.6], lens=35),
         view('c_step', [-2.8, 4.6, .9], [.2, 2.95, -2.6], lens=30),
         view('c_rearstep', [.7, 4.5, -8.4], [-.1, 2.9, -4.2], lens=26),
         view('c_rear', [-3.6, 3.2, -11.6], [0, 1.9, -7.6], lens=38),
         view('c_wall', [.4, 2.4, 3.0], [-.3, 2.1, -.2], lens=30),
-        view('c_pipe', [1.9, .75, .9], [0, .8, -.2], lens=35)]),
+        view('c_beam', [1.5, 1.5, 2.6], [0, 1.0, .1], lens=34)]),
     lods=(lambda: aux(LOD), [view('lod_front', [4.6, 3.9, 6.0], [0, 1.6, -2.4], lens=38),
                             view('lod_top', [5.2, 8.2, -9.5], [0, 2.4, -3.9], lens=40)]))
 LOD = 0
