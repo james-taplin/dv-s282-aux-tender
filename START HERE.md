@@ -9,7 +9,7 @@ companion DLL. Local repository only: nothing here has been pushed or published.
 | Install | copy that folder into the game's `Mods` folder, with the game closed |
 | Shapes, beam, pipes, deck | `tools/model.py` |
 | Car, lamp, hatch, couplers | `UnityProject/Assets/Editor/AuxTenderBuild.cs` |
-| Water feed, lights, buffers | `src/AuxTender.cs` |
+| Water feed, pipes, lamp options | `src/AuxTender.cs` (about 100 lines, one patch) |
 | Pictures without the game | `tools/preview.py alone / coupled / close / lods 1` → `work/render` |
 | Bundle checks | `tools/check.py build/S282_AuxTender` |
 
@@ -27,27 +27,32 @@ On a fresh clone: import the Car Creator kit 3.1.11 into `UnityProject/Assets/Ca
   that vehicle's water up at 50 L/s. A chimney end is never fed (James's decision). The two pipes show only while feeding.
 - Float gauge: a red and white rod, 2 m out of the deck when full, down to its black line when empty. Entirely stock
   Car Loader parts (`IndicatorSliderProxy` + `IndicatorPortReaderProxy`) on the body, so it shows at any distance.
-- The lamp follows the rear light switch of the car ahead, and that car's own rear lights go out.
-  Several aux tenders in a row work: only the last one is lit.
+- The lamp follows the lights of the car ahead, and lamps go out at any end whose air hose is joined, so the main
+  tender's rear lights go dark. That is Car Loader's own `NoCableHeadlightsController`. A wagon hosed on behind darkens
+  the aux's lamp too.
 - Car Changer: the S282 tender's options are offered here too, except any that replace the body, hatch, water or
   coal. That rules out Cruzer's Euro Tender.
 
 ## Things worth knowing
 
 - **Direction matters.** The beam end must face the engine. Turned round it is just a wagon.
-- The beam is solid until the chain is tight, then its collision goes off, as the game does with its own buffers.
+- **Stock parts first.** The script holds only what has no stock part: water transfer, showing the pipes, offering the
+  lamps. 0.3.0 removed three patches and the lamp and beam code the game or Car Loader already covered.
+- The beam has no collider of its own for other cars: the game puts a solid buffer block behind every coupler and drops
+  it once the chain is tight. The squash is stock too, set by the front anchors' reach: right when tight, a few cm out
+  otherwise.
+- With the game's automatic headlights on, the engine sees a hose behind its tender and leaves the rear lights off, as
+  for any train. Turning the switch by hand works.
 - The tank's collision block stops .35 m short of the front coupler, the stock distance. The Shay's front needs it.
   `tools/survey` measures every installed vehicle's ends against ours.
 - Car Loader's `ResourceSharerController` was considered for the water: it only balances levels, and it would feed
   chimney ends too.
 - Names in the prefab copy the stock `LocoS282B`; Car Changer finds parts by those paths. Do not tidy them.
-- The beam collider has a gap in the middle on purpose. The game finds the next car with a ray from the
-  coupler; a solid beam would make the tender find itself.
 - `Buffer_RL` holds the right-hand head: the rear rig faces backwards, and Car Loader pairs them by name.
-- Lengths live in `tools/model.py`; `BeamFace` in `src/AuxTender.cs` must match the build log's "beam … ahead".
+- Lengths live in `tools/model.py`.
 - The bundle contains shapes derived from the game's own tender. Settle that before any public release.
 
-## State, 29 December 2026 (0.2.0)
+## State, 29 December 2026 (0.3.0)
 
-Built, checked offline (32 checks; 261 other vehicle models measured for coupling clearance), installed. 0.1.0 has been loaded in the game;
-**0.2.0 has not been run yet.** See `docs/TESTING.md`.
+Built, checked offline (31 checks; 261 other vehicle models measured for coupling clearance), installed. 0.1.0 and 0.2.0 have loaded in the game without errors;
+**0.3.0 has not been run yet.** See `docs/TESTING.md`.

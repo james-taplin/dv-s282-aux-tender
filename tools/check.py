@@ -80,7 +80,10 @@ def check(name, ok, note=''):
 water = car['[sim]/water'].one('ResourceContainerProxy')
 check('water only, spawns full', count(nodes, 'ResourceContainerProxy') == 1 and
       water['capacity'] == water['defaultValue'] == spec['capacity'], f"{water['capacity']:.0f} L")
-check('no coal in the simulation', not [n.name for n in car['[sim]'].walk() if 'coal' in n.name.lower()])
+check('simulation is a tank, a hatch and a lamp switch', not [n.name for n in car['[sim]'].walk()
+      if any(w in n.name.lower() for w in ('coal', 'dynamo', 'electronicsfuse'))])
+links = [n.name for n in nodes for kind in ('BroadcastPortValueProviderProxy', 'BroadcastPortValueConsumerProxy') for _ in n.get(kind)]
+check('only water is linked to the engine', links and set(links) == {'water'}, f'{len(links)} links')
 check('one service collider, on the main box', count(nodes, 'ServiceCollider') == 1 and
       count([car['[colliders]/[collision]/Cube']], 'ServiceCollider') == 1)
 receivers = [n for n in inside if list(n.get('LocoResourceReceiverProxy'))]
@@ -101,13 +104,6 @@ sides = [next(rear['Buffer_R' + s].get('MeshFilter')).m_Mesh.read().m_LocalAABB.
 check('each rear buffer follows its own side', sides[0] > .5 and sides[1] < -.5)
 anchors = [front['BuffersAndChainRig/buffer anchor ' + s].local for s in ('left', 'right')]
 check('front anchors', near(anchors[0][0], -.864) and near(anchors[1][0], .864) and anchors[0][2] > .3, anchors[0][2])
-boxes = [(b.m_Center, b.m_Size) for n in car['[colliders]/[collision]'].walk() if n.name == 'Oak beam' for b in n.get('BoxCollider')]
-check('beam is solid to its face', len(boxes) == 3 and all(near(c.z + s.z / 2, spec['beamFace']) for c, s in boxes))
-check('beam leaves the coupling scan clear', not any(
-    abs(c.x) < s.x / 2 and abs(1.05 - c.y) < s.y / 2 for c, s in boxes))
-check('beam lines up with buffers', all(any(abs(x - c.x) < s.x / 2 and abs(1.05 - c.y) < s.y / 2 for c, s in boxes)
-                                        for x in (-.864, .864)))
-
 main = car['[colliders]/[collision]/Cube'].one('BoxCollider')
 check('tank block keeps the stock distance from the coupler', near(
     spec['front'] - (car['[colliders]/[collision]/Cube'].z + main.m_Center.z + main.m_Size.z / 2), .35, .005))
@@ -133,6 +129,8 @@ check('pipes hidden until coupled', not car['[aux water pipes]'].active)
 check('body has four LODs', len(car['LocoS282B_Body'].one('LODGroup').m_LODs) == 4)
 lights = car['LocoS282B_Headlights'].one('HeadlightsMainControllerProxy')
 check('lamp wiring', lights['headlightControlRearId'] == 'headlightsControlRear.EXT_IN' and lights['powerFuseId'] == 'fusebox.ELECTRONICS_MAIN')
+
+check('lamp follows the car ahead', count(nodes, 'NoCableHeadlightsController') == 1)
 
 # Every material must be one the game can supply
 wanted = {r['ReplacementName'] for n in nodes + inside for g in n.get('MaterialGrabberRenderer') for r in g['Replacements']}

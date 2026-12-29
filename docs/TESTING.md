@@ -7,8 +7,8 @@
 4. **Water:** the aux starts full. Use some water from the main tender and watch it refill from the aux.
    Then try a tank engine: bunker end feeds, chimney end couples but does not feed or show pipes.
    **Gauge:** the striped rod stands 2 m out of the deck when full and sinks as the aux empties. Check it from a distance too.
-5. **Lights:** rear lights on. Only the aux should be lit. Uncouple it, and the main tender's should come back.
-   Try once with automatic headlights on in the settings.
+5. **Lights:** join the air hose between the tenders, dynamo on, rear lights on. Only the aux should be lit, and it should
+   go out with the dynamo. Uncouple it, and the main tender's should come back.
 6. **Lamps:** in Car Changer's radio mode the aux should offer Triple Lamps and not Euro Tender.
 7. **Service:** open the hatch and fill it at a water tower. Then try a service station.
 8. **Walkabout:** ladders at both ends, deck, railings, handbrake, brake release.

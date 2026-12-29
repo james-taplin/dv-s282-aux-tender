@@ -21,7 +21,7 @@ using Object = UnityEngine.Object;
 /// path (Car Changer packs such as S282 Extra Lamps) find what they expect.
 public static class AuxTenderBuild
 {
-    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.2.0";
+    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.3.0";
     private const float DryMass = 22000f;
     private const string Generated = "Assets/AuxTenderGeometry", Folder = "Assets/_CCL_CARS/" + Name;
     private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic |
@@ -32,7 +32,7 @@ public static class AuxTenderBuild
         public float front, rear, mid, capacity, beamFace, stroke;
         public float[] water;
         public Pose handbrake, brakeRelease, hatch, hatchBlocker;
-        public Pose[] hatchBoxes, ladders, beams;
+        public Pose[] hatchBoxes, ladders;
         public Part[] meshes;
     }
     [Serializable] private class Part { public string name; public string[] materials; }
@@ -200,8 +200,6 @@ public static class AuxTenderBuild
         box.AddComponent<BoxCollider>().size = new Vector3(3.002f, 3.060f, front - back);
         // Service stations look for exactly one collider with this tag.
         box.AddComponent<ServiceCollider>();
-        // Solid beam for the leading car's buffer block to come up against.
-        foreach (var part in spec.beams) AddBox(groups.Find("[collision]"), part);
         Child(groups.Find("[camera dampening]"), "Cube", new Vector3(0, 1.971f, spec.mid)).gameObject
             .AddComponent<BoxCollider>().size = new Vector3(3.002f, 3.060f, 7.5f);
         foreach (string kind in new[] { "walkable", "items" })
@@ -248,7 +246,8 @@ public static class AuxTenderBuild
             rig.localPosition = new Vector3(0, 1.05f, z);
             // The game squashes a buffer by the gap divided by both anchors' reach.
             // With no buffer here, this reach puts the other car's heads on the
-            // beam at the normal coupled gap; the DLL makes it exact at any gap.
+            // beam at the normal coupled gap. The game's own buffer block, behind
+            // every coupler, does the pushing and lets go once the chain is tight.
             float gap = .249f + .2481f, squash = 1 - (gap - (spec.beamFace - z) - .005f) / .3f;
             float reach = front ? gap / (1 - squash) - .3f : .3f;
             var anchors = Child(rig, "BuffersAndChainRig", Vector3.zero);
@@ -276,45 +275,31 @@ public static class AuxTenderBuild
         var water = sim.Find("water").GetComponent<ResourceContainerProxy>();
         water.capacity = water.defaultValue = spec.capacity;
 
-        // No coal aboard: drop the container, its pile, and all they are wired to.
+        // A water tank and a lamp switch are all it needs: no coal, and no dynamo or
+        // light wiring from the engine, as Car Loader's lamp follower does that.
         var definition = sim.GetComponent("SimConnectionsDefinitionProxy");
         var order = (IList)definition.GetType().GetField("executionOrder", Flags).GetValue(definition);
-        foreach (var part in order.Cast<Component>().Where(c => c.name.IndexOf("coal", StringComparison.OrdinalIgnoreCase) >= 0).ToArray())
-            order.Remove(part);
-        foreach (var coal in sim.Cast<Transform>().Where(t => t.name.IndexOf("coal", StringComparison.OrdinalIgnoreCase) >= 0).ToArray())
-            Object.DestroyImmediate(coal.gameObject);
-        foreach (var proxy in root.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c != null && MentionsCoal(c)).ToArray())
-            Object.DestroyImmediate(proxy);
+        foreach (var part in order.Cast<Component>().Where(c => Unwanted(c.name)).ToArray()) order.Remove(part);
+        foreach (var part in sim.Cast<Transform>().Where(t => Unwanted(t.name)).ToArray()) Object.DestroyImmediate(part.gameObject);
+        foreach (var link in root.GetComponentsInChildren<MonoBehaviour>(true).Where(IsStrayLink).ToArray()) Object.DestroyImmediate(link);
+        var connections = new SerializedObject(definition);
+        connections.FindProperty("portReferenceConnections").ClearArray();  // only fed the dynamo
+        connections.ApplyModifiedPropertiesWithoutUndo();
 
         var hatch = Child(sim, "hatch", Vector3.zero).gameObject.AddComponent<ExternalControlDefinitionProxy>();
         hatch.ID = "hatch";
         hatch.saveState = true;
         order.Add(hatch);
 
-        // Car Creator writes this one port reference backwards.
-        var connections = new SerializedObject(definition);
-        var references = connections.FindProperty("portReferenceConnections");
-        for (int i = 0; i < references.arraySize; i++)
-        {
-            var entry = references.GetArrayElementAtIndex(i);
-            var reference = entry.FindPropertyRelative("portReferenceId");
-            var port = entry.FindPropertyRelative("portId");
-            if (reference.stringValue == "dynamoFlowDummy.DYNAMO_FLOW_NORMALIZED")
-                (reference.stringValue, port.stringValue) = (port.stringValue, reference.stringValue);
-            Debug.Log($"Sim reference {reference.stringValue} <- {port.stringValue}");
-        }
-        connections.ApplyModifiedPropertiesWithoutUndo();
         definition.GetType().GetMethod("OnValidate", Flags).Invoke(definition, null);
-        root.AddComponent<KeepCoupledInteriorLoaded>().KeepFrontCoupledLoaded = true;
     }
 
-    private static bool MentionsCoal(MonoBehaviour proxy)
-    {
-        if (proxy.GetType().Name.IndexOf("Coal", StringComparison.Ordinal) >= 0) return true;
-        if (!proxy.GetType().Name.StartsWith("BroadcastPortValue", StringComparison.Ordinal)) return false;
-        return proxy.GetType().GetFields(Flags).Where(f => f.FieldType == typeof(string))
-            .Any(f => ((string)f.GetValue(proxy) ?? "").IndexOf("coal", StringComparison.OrdinalIgnoreCase) >= 0);
-    }
+    private static bool Unwanted(string name) => new[] { "coal", "dynamo", "electronicsFuse" }
+        .Any(word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
+
+    /// Links to the engine for anything but water.
+    private static bool IsStrayLink(MonoBehaviour part) =>
+        part.GetType().Name.StartsWith("BroadcastPortValue", StringComparison.Ordinal) && part.name != "water";
 
     // ---- rear lamp -----------------------------------------------------------
 
@@ -322,6 +307,8 @@ public static class AuxTenderBuild
     {
         var lights = Child(root, "LocoS282B_Headlights", new Vector3(0, 0, -4.760f));
         var main = AddProxy(lights.gameObject, "Headlights.HeadlightsMainControllerProxy");
+        // Follows the coupled car's switches and power, and darkens lamps at the join.
+        lights.gameObject.AddComponent<CCL.Types.Components.Headlights.NoCableHeadlightsController>();
         Set(main, "headlightControlFrontId", "headlightsControlFront.EXT_IN");
         Set(main, "headlightControlRearId", "headlightsControlRear.EXT_IN");
         Set(main, "powerFuseId", "fusebox.ELECTRONICS_MAIN");
@@ -329,9 +316,6 @@ public static class AuxTenderBuild
         var beams = AddProxy(lights.gameObject, "Headlights.HeadlightBeamControllerProxy");
         Set(beams, "headlightsMainController", main);
         Set(beams, "intensityMultiplier", 1f);
-        var dim = AddProxy(lights.gameObject, "Controllers.LightIntensityPortModifierProxy");
-        Set(dim, "lightIntensityModifierPortId", "dynamoFlowDummy.DYNAMO_FLOW_NORMALIZED");
-        Set(dim, "inMapMin", .5f);
 
         var rear = Child(lights, "RearSide", Vector3.zero);
         var lens = Draw(rear, "ext headlights_glass_R", "lamp_glass");
