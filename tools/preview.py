@@ -34,10 +34,17 @@ def moved(file, dz, out):
 tex['SleeperNew'] = str(W / 'stock/SleeperNew_d.png')
 
 
-def aux(lod=0, pipes=True):
+tex['FloatRod'] = str(W / 'geometry/FloatRod.png')
+
+
+def aux(lod=0, pipes=True, water=1):
     parts = [dict(file=str(W / 'geometry' / m['file']), materials=m['materials']) for m in geo['meshes']
              if (m['name'].endswith(f'LOD{lod}') or m['name'].startswith('Buffer_'))
-             and (pipes or not m['name'].startswith('pipes'))]
+             and not m['name'].startswith('gauge') and (pipes or not m['name'].startswith('pipes'))]
+    rod = dict(np.load(W / f'geometry/gauge_LOD{min(lod, 1)}.npz'))
+    rod['p'] = rod['p'] + (0, geo['stroke'] * water, 0)
+    np.savez(R / f'rod_{water}.npz', **rod)
+    parts.append(dict(file=str(R / f'rod_{water}.npz'), materials=['FloatRod']))
     shift = geo['handbrakeShift']
     for f, mats, p in stock_parts(True):
         parts.append(dict(file=moved(f, shift, 'hb_' + f) if 'Handbrake' in p else str(W / 'stock' / f), materials=mats))
@@ -78,6 +85,9 @@ SCENES = dict(
         view('pair_gap', [3.4, 1.0, 1.4], [0, .95, .55], lens=30),
         view('pair_gap_l', [-3.2, 1.4, .2], [0, .95, .6], lens=30),
         view('pair_under', [2.6, .55, .9], [0, .85, .35], lens=30)]),
+    **{f'gauge{n}': (lambda n=n: aux(water=n / 100), [
+        view(f'g_near{n}', [2.3, 4.2, 1.6], [0, 3.6, -1.64], lens=32),
+        view(f'g_line{n}', [.55, 3.35, -.9], [0, 3.05, -1.64], lens=40)]) for n in (100, 50, 0)},
     close=(lambda: aux(), [
         view('c_corner', [2.6, 3.9, .9], [.9, 3.05, -.6], lens=35),
         view('c_step', [-2.8, 4.6, .9], [.2, 2.95, -2.6], lens=30),

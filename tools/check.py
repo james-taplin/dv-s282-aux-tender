@@ -108,6 +108,19 @@ check('beam leaves the coupling scan clear', not any(
 check('beam lines up with buffers', all(any(abs(x - c.x) < s.x / 2 and abs(1.05 - c.y) < s.y / 2 for c, s in boxes)
                                         for x in (-.864, .864)))
 
+main = car['[colliders]/[collision]/Cube'].one('BoxCollider')
+check('tank block keeps the stock distance from the coupler', near(
+    spec['front'] - (car['[colliders]/[collision]/Cube'].z + main.m_Center.z + main.m_Size.z / 2), .35, .005))
+
+# Float gauge: stock slider and reader on the body itself
+gauge = car['[water gauge]']
+slider = gauge.one('IndicatorSliderProxy')
+check('gauge reads the water level', gauge.one('IndicatorPortReaderProxy')['portId'] == 'water.NORMALIZED')
+check('gauge travel', near(slider['endPosition']['y'] - slider['startPosition']['y'], spec['stroke']) and
+      slider['pointer']['m_PathID'] != 0, f"{spec['stroke']} m")
+rod = next(gauge['rod/gauge_LOD0'].get('MeshFilter')).m_Mesh.read().m_LocalAABB
+check('empty rod stays inside the tender', rod.m_Center.y - rod.m_Extent.y > .75, f'{rod.m_Center.y - rod.m_Extent.y:.2f} m above rail')
+
 # Body, pipes, lamp and the names Car Changer looks for
 for path in ('LocoS282B_Body/LOD0/s282_tender', 'LocoS282B_Body/LOD0/s282_tender_cab',
              'LocoS282B_Headlights/RearSide/ext headlights_glass_R', 'LocoS282B_Headlights/RearSide/HeadlightRightHigh/Glare',
@@ -127,7 +140,7 @@ known = {'LocoS282B_Body', 'LocoS282A_Interior', 'LocoS282B_TenderWater', 'headl
 check('game materials', wanted <= known, ', '.join(sorted(wanted)))
 # (Car Loader throws the placeholder bogies away and fits the game's own.)
 placeholder = {id(n) for end in 'FR' for n in car['Bogie' + end].walk()}
-bare = [n.name for n in nodes + inside if id(n) not in placeholder and list(n.get('MeshRenderer')) and not list(n.get('MaterialGrabberRenderer'))]
+bare = [n.name for n in nodes + inside if id(n) not in placeholder and not n.name.startswith('gauge_') and list(n.get('MeshRenderer')) and not list(n.get('MaterialGrabberRenderer'))]
 check('every visible part has a game material', not bare, bare or '')
 
 info = json.loads((FOLDER / 'Info.json').read_text())

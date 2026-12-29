@@ -49,22 +49,38 @@ namespace S282AuxTender
     public class AuxTender : MonoBehaviour
     {
         private const float Period = .25f, LitresPerSecond = 50f, LightsOff = .4f;
-        private const string Flow = "dynamoFlowDummy.DYNAMO_FLOW_NORMALIZED", RearControl = "headlightsControlRear.EXT_IN";
+        private const string WaterTaken = "water.CONSUME_EXT_IN", Flow = "dynamoFlowDummy.DYNAMO_FLOW_NORMALIZED", RearControl = "headlightsControlRear.EXT_IN";
         private static readonly FieldInfo Provider = AccessTools.Field(typeof(BroadcastPortValueConsumer), "providerPort");
+        private static readonly FieldInfo BufferBlock = AccessTools.Field(typeof(Coupler), "fakeBuffersCollider");
 
         private TrainCar car, darkened;
         private GameObject pipes;
+        private Collider[] beam;
+        private Collider buffers;
 
         private void Start()
         {
             car = GetComponent<TrainCar>();
             var found = transform.Find("[aux water pipes]");
             if (found != null) pipes = found.gameObject;
+            beam = GetComponentsInChildren<Collider>(true).Where(c => c.name == "Oak beam" && c.GetComponentInParent<TrainCar>() == car).ToArray();
             InvokeRepeating(nameof(Tick), Period, Period);
+        }
+
+        /// Once coupled the game lets springs stand in for buffers and drops their
+        /// solid block. The beam does the same, or it would rub on curves.
+        private void FixedUpdate()
+        {
+            if (buffers == null && car.frontCoupler != null) buffers = BufferBlock.GetValue(car.frontCoupler) as Collider;
+            if (buffers == null) return;
+            bool solid = buffers.enabled && !buffers.isTrigger;
+            foreach (var part in beam)
+                if (part.enabled != solid) part.enabled = solid;
         }
 
         private void Tick()
         {
+            // Only the back of a tender or the bunker of a tank engine: a chimney end is never fed.
             var ahead = car.frontCoupler != null ? car.frontCoupler.coupledTo : null;
             var lead = ahead != null && !ahead.isFrontCoupler ? ahead.train : null;
             if (lead != darkened)
@@ -73,12 +89,14 @@ namespace S282AuxTender
                 RearLights.Refresh(lead);
                 darkened = lead;
             }
-            // Straight behind the engine the game itself wires this tender up.
-            bool native = car.SimController?.broadcastPortController?.consumers.Any(c => c != null && Provider.GetValue(c) != null) ?? true;
-            if (!native) FollowLights(lead);
-            bool feeding = !native && Feed(lead);
+            // Straight behind an engine that takes a tender, the game wires this one up itself.
+            if (!Linked(RearControl)) FollowLights(lead);
+            bool feeding = Linked(WaterTaken) ? Water(car)?.amountReadOut.Value >= 1f : Feed(lead);
             if (pipes != null && pipes.activeSelf != feeding) pipes.SetActive(feeding);
         }
+
+        private bool Linked(string port) =>
+            car.SimController?.broadcastPortController?.consumers.Any(c => c != null && c.consumerPortId == port && Provider.GetValue(c) != null) ?? false;
 
         /// Tops up the car ahead. True while there is water here to give it.
         private bool Feed(TrainCar lead)
@@ -116,7 +134,7 @@ namespace S282AuxTender
 
         private void SetPort(string id, float value)
         {
-            if (car.SimController.simFlow != null && car.SimController.simFlow.TryGetPort(id, out var port) && port.Value != value)
+            if (car.SimController != null && car.SimController.simFlow != null && car.SimController.simFlow.TryGetPort(id, out var port) && port.Value != value)
                 port.Value = value;
         }
 

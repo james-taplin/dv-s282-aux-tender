@@ -5,6 +5,8 @@
    Push it gently, then try a tight curve.
 3. **Pipes:** hidden when uncoupled, there when coupled, gone again when uncoupled.
 4. **Water:** the aux starts full. Use some water from the main tender and watch it refill from the aux.
+   Then try a tank engine: bunker end feeds, chimney end couples but does not feed or show pipes.
+   **Gauge:** the striped rod stands 2 m out of the deck when full and sinks as the aux empties. Check it from a distance too.
 5. **Lights:** rear lights on. Only the aux should be lit. Uncouple it, and the main tender's should come back.
    Try once with automatic headlights on in the settings.
 6. **Lamps:** in Car Changer's radio mode the aux should offer Triple Lamps and not Euro Tender.

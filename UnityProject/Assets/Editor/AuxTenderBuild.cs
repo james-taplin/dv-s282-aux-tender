@@ -21,7 +21,7 @@ using Object = UnityEngine.Object;
 /// path (Car Changer packs such as S282 Extra Lamps) find what they expect.
 public static class AuxTenderBuild
 {
-    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.1.0";
+    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.2.0";
     private const float DryMass = 22000f;
     private const string Generated = "Assets/AuxTenderGeometry", Folder = "Assets/_CCL_CARS/" + Name;
     private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic |
@@ -29,7 +29,7 @@ public static class AuxTenderBuild
 
     [Serializable] private class Spec
     {
-        public float front, rear, mid, capacity, beamFace;
+        public float front, rear, mid, capacity, beamFace, stroke;
         public float[] water;
         public Pose handbrake, brakeRelease, hatch, hatchBlocker;
         public Pose[] hatchBoxes, ladders, beams;
@@ -40,7 +40,7 @@ public static class AuxTenderBuild
 
     private static Spec spec;
     private static string input;
-    private static Material placeholder;
+    private static Material placeholder, rodPaint;
     private static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
 
     public static void Run()
@@ -85,6 +85,13 @@ public static class AuxTenderBuild
 
         placeholder = new Material(Shader.Find("Standard")) { color = new Color(.19f, .18f, .17f) };
         AssetDatabase.CreateAsset(placeholder, Generated + "/Placeholder.mat");
+        // The striped rod is ours; everything else borrows the game's materials.
+        File.Copy(Path.Combine(input, "FloatRod.png"), Generated + "/FloatRod.png");
+        AssetDatabase.ImportAsset(Generated + "/FloatRod.png");
+        rodPaint = new Material(Shader.Find("Standard")) { name = "FloatRod",
+            mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(Generated + "/FloatRod.png") };
+        rodPaint.SetFloat("_Glossiness", .25f);
+        AssetDatabase.CreateAsset(rodPaint, Generated + "/FloatRod.mat");
         foreach (var part in spec.meshes) meshes.Add(part.name, ReadMesh(part.name));
 
         string template = $"{Folder}/{Id}_template.prefab";
@@ -151,6 +158,7 @@ public static class AuxTenderBuild
             new Renderer[] { Draw(pipes, "pipes_LOD" + lod, "pipes_LOD" + lod) }), .25f, .10f, .03f);
         pipes.gameObject.SetActive(false);
 
+        BuildGauge(root);
         root.Find("BogieF").localPosition = new Vector3(0, 0, -1.640f);
         root.Find("BogieR").localPosition = new Vector3(0, 0, -6.270f);
         var shadow = root.Find("AOShadow");
@@ -165,13 +173,31 @@ public static class AuxTenderBuild
         }
     }
 
+    /// Float gauge, all stock parts: a slider that reads the water level. It sits on
+    /// the body rather than with the hatch, which the game unloads from a distance.
+    private static void BuildGauge(Transform root)
+    {
+        var gauge = Child(root, "[water gauge]", Vector3.zero);
+        var rod = Child(gauge, "rod", new Vector3(0, spec.stroke, 0));
+        SetLods(rod.gameObject, Enumerable.Range(0, 2).Select(lod =>
+            new Renderer[] { Draw(rod, "gauge_LOD" + lod, "gauge_LOD" + lod) }), .15f, .008f);
+        var slider = gauge.gameObject.AddComponent<IndicatorSliderProxy>();
+        slider.pointer = rod;
+        slider.startPosition = Vector3.zero;
+        slider.endPosition = rod.localPosition;
+        gauge.gameObject.AddComponent<IndicatorPortReaderProxy>().portId = "water.NORMALIZED";
+    }
+
     private static void BuildColliders(Transform root)
     {
         var groups = root.Find("[colliders]");
         foreach (Transform group in groups) Clear(group);
         foreach (var old in groups.Find("[bogies]").GetComponents<Collider>()) Object.DestroyImmediate(old);
-        var box = Child(groups.Find("[collision]"), "Cube", new Vector3(0, 1.971f, spec.mid)).gameObject;
-        box.AddComponent<BoxCollider>().size = new Vector3(3.002f, 3.060f, 8.286f);
+        // The front stops .35 m short of the coupler, as every stock end does: some
+        // engines stand well past theirs and would push against it.
+        float back = spec.mid - 4.143f, front = spec.front - .35f;
+        var box = Child(groups.Find("[collision]"), "Cube", new Vector3(0, 1.971f, (front + back) / 2)).gameObject;
+        box.AddComponent<BoxCollider>().size = new Vector3(3.002f, 3.060f, front - back);
         // Service stations look for exactly one collider with this tag.
         box.AddComponent<ServiceCollider>();
         // Solid beam for the leading car's buffer block to come up against.
@@ -554,8 +580,9 @@ public static class AuxTenderBuild
         var part = Child(parent, name, Vector3.zero).gameObject;
         part.AddComponent<MeshFilter>().sharedMesh = meshes[mesh];
         var renderer = part.AddComponent<MeshRenderer>();
-        renderer.sharedMaterials = materials.Select(_ => placeholder).ToArray();
-        Grab(renderer, materials);
+        bool ours = materials[0] == rodPaint.name;
+        renderer.sharedMaterials = materials.Select(_ => ours ? rodPaint : placeholder).ToArray();
+        if (!ours) Grab(renderer, materials);
         return renderer;
     }
 

@@ -62,6 +62,7 @@ def main():
     m = native(SCALER + '/tender_water')
     write(W / 'stock' / m['file'], 'tender_water', m['materials'], scaler)
 
+    (OUT / 'FloatRod.png').write_bytes((W / 'geometry/FloatRod.png').read_bytes())
     x0, x1, y0, y1, z0, z1 = geo['beam']
     half, crown = geo['pocket']
 
@@ -84,7 +85,7 @@ def main():
         handbrake=brake, brakeRelease=pose(EXT + 'BrakeCylinderRelease'),
         hatch=pose(HATCH) | dict(position=nodes[HATCH]['position']), hatchBoxes=boxes,
         hatchBlocker=pose(HATCH + '/WaterRefillBlocker'), ladders=ladders,
-        water=nodes[SCALER]['position'], beamFace=z1,
+        water=nodes[SCALER]['position'], beamFace=z1, stroke=geo['stroke'],
 beams=[block(x0, -half, y0), block(half, x1, y0), block(-half, half, crown)]), indent=1))
     print(f'{len(meshes)} meshes, capacity {np.floor(geo["volume"] / 1000) * 1000:.0f} L')
 

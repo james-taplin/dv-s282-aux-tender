@@ -37,6 +37,8 @@ CLOSER = .20                     # how much tighter than normal the front couple
 FRONT_COUPLER = 2 * MID + 8.423 - CLOSER
 BEAM = (-1.45, 1.45, .87, 1.29, .15, .375)  # x, y, z of the oak front beam
 POCKET = (.40, 1.15)             # half width and top of its drawgear pocket
+GAUGE = (0, -1.64)               # float gauge: x and z, over the deep centre sill
+GLAND, STROKE = DECK + .05, 2.0  # where the rod leaves the deck, and its travel
 INNER, OUTER = 1.395, 1.493      # faces of the left side sheet; the stock right
 RIGHT = .004                     # one stands this much further out
 BODY, CAB = 'LocoS282B_Body', 'LocoS282A_Interior'
@@ -506,6 +508,57 @@ def beam_block():
 
 # ---- distant model and helpers -------------------------------------------------
 
+# ---- float gauge ------------------------------------------------------------
+
+ROD = 'FloatRod'
+ROD_LOW, ROD_HIGH, MARK = GLAND - STROKE - .06, GLAND + .20, .04
+
+
+def upright(soup):
+    """Stand a part modelled along z on end at the gauge."""
+    out = soup.copy()
+    for c in (0, 3):
+        x, y, z = (soup[:, :, c + i].copy() for i in range(3))
+        out[:, :, c], out[:, :, c + 1], out[:, :, c + 2] = x, z, -y
+    out[:, :, 0] += GAUGE[0]
+    out[:, :, 2] += GAUGE[1]
+    return out
+
+
+def gauge_rod(sides):
+    """The striped stick, at empty: its black line rests on the gland."""
+    tip = .012
+    return upright(tube([(0, 0, ROD_LOW), (0, 0, ROD_HIGH - tip), (0, 0, ROD_HIGH), (0, 0, ROD_HIGH + .001)],
+                        (.026, .026, .016, .0005), (0, .995, 0, 1), sides, caps=False))
+
+
+def gauge_gland(sides):
+    flange = upright(tube([(0, 0, DECK - .01), (0, 0, DECK + .016)], .095, RUST, sides))
+    return join(flange, upright(tube([(0, 0, DECK + .016), (0, 0, GLAND)], .048, STEEL, sides)))
+
+
+def rod_paint(path):
+    """Worn red and white bands a quarter metre long under a black empty mark."""
+    from PIL import Image, ImageFilter
+    wide, high = 1024, 64
+    rng = np.random.default_rng(282)
+
+    def noise(w, h):
+        small = Image.fromarray((rng.random((h, w)) * 255).astype('uint8'))
+        return np.asarray(small.resize((wide, high), Image.BICUBIC), float)[..., None] / 255
+
+    y = ROD_LOW + (ROD_HIGH - ROD_LOW) * (np.arange(wide) + .5) / wide
+    red, white, black = (np.array(c, float) for c in ((158, 30, 24), (222, 216, 202), (16, 16, 17)))
+    band = np.floor((GLAND - y) / .25).astype(int) % 2 == 0
+    paint = np.where(band[:, None], white, red)
+    paint[y >= GLAND] = black
+    paint[y >= GLAND + MARK] = red
+    out = np.broadcast_to(paint, (high, wide, 3)) * (.80 + .16 * noise(60, 8) + .10 * noise(300, 32))
+    chips = (noise(220, 20) * .6 + noise(700, 60) * .4 > .70)
+    out = np.where(chips, np.array((84, 70, 60)) * (.7 + .5 * noise(300, 32)), out)
+    Image.fromarray(out.clip(0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.6)).save(path)
+
+
 def far_shell(stock):
     """LOD3 is one closed box; cut it level and close the top."""
     s = clip(clip(stock, (0, 0, 1), WALL_F), (0, 1, 0), 3.06)
@@ -567,8 +620,8 @@ def main():
     lod0 = mesh(root + 'LOD0/s282_tender')
     rebuild.atlas = Atlas(split_shell(components(lod0))[0])
     done = [
-        save('body_LOD0', [(BODY, rebuild(lod0))]),
-        save('body_LOD1', [(BODY, rebuild(mesh(root + 'LOD1/s282_tender_LOD1')))]),
+        save('body_LOD0', [(BODY, join(rebuild(lod0), gauge_gland(16)))]),
+        save('body_LOD1', [(BODY, join(rebuild(mesh(root + 'LOD1/s282_tender_LOD1')), gauge_gland(6)))]),
         save('body_LOD2', [(BODY, rebuild(mesh(root + 'LOD2/s282_tender_LOD2'), straps=False))]),
         save('body_LOD3', [(BODY, far_shell(mesh(root + 'LOD3/s282_tender_LOD3')))])]
     # Separate, so the game can show the feed pipes only while water is on tap.
@@ -583,6 +636,8 @@ def main():
         column[:, :, 2] += WALL_F + .23
         done.append(save(f'cab_LOD{lod}', [(CAB, column)]))
     done += [save(f'beam_LOD{lod}', oak_beam(lod)) for lod in range(3)]
+    done += [save(f'gauge_LOD{lod}', [(ROD, gauge_rod(sides))]) for lod, sides in enumerate((12, 5))]
+    rod_paint(OUT / 'FloatRod.png')
     for side in ('RL', 'RR'):
         head = mesh(f'LocoS282B/[buffers]/Buffer_{side}')
         done.append(save(f'Buffer_{side}', [(BODY, head)]))
@@ -592,7 +647,7 @@ def main():
     litres = volume()
     print(f'plated volume {litres:.0f} L')
     (OUT / 'geometry.json').write_text(json.dumps(dict(
-        meshes=done, volume=litres, frontCoupler=FRONT_COUPLER, rearCoupler=-8.423, beam=BEAM, pocket=POCKET, mid=MID,
+        meshes=done, volume=litres, frontCoupler=FRONT_COUPLER, rearCoupler=-8.423, beam=BEAM, pocket=POCKET, mid=MID, stroke=STROKE,
         handbrakeShift=WALL_F + .23), indent=1))
 
 
