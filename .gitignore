@@ -22,3 +22,6 @@ UnityProject/Assets/_CCL_CARS.meta
 *.zip
 ccl_bundle*
 __pycache__/
+
+# This machine's tool paths
+local.env

@@ -88,6 +88,9 @@ SCENES = dict(
     **{f'gauge{n}': (lambda n=n: aux(water=n / 100), [
         view(f'g_near{n}', [2.3, 4.2, 1.6], [0, 3.6, -1.64], lens=32),
         view(f'g_line{n}', [.55, 3.35, -.9], [0, 3.05, -1.64], lens=40)]) for n in (100, 50, 0)},
+    readme=(lambda: aux() + ahead(), [
+        view('readme_pair', [8.5, 5.2, -13.5], [0, 1.9, -2.2], lens=40),
+        view('readme_front', [7.2, 4.4, 9.5], [0, 2.1, -1.0], lens=42)]),
     close=(lambda: aux(), [
         view('c_corner', [2.6, 3.9, .9], [.9, 3.05, -.6], lens=35),
         view('c_step', [-2.8, 4.6, .9], [.2, 2.95, -2.6], lens=30),

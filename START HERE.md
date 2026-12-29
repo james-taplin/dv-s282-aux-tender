@@ -1,11 +1,11 @@
 # S282 Aux Tender: start here
 
 A water-only auxiliary tender for the S282, as a Custom Car Loader car with a small
-companion DLL. Local repository only: nothing here has been pushed or published.
+companion DLL. Published at https://github.com/james-taplin/dv-s282-aux-tender; `README.md` is the page players see.
 
 | | |
 | --- | --- |
-| Build everything and check it | `bash build.sh` (about 20 s) → `build/S282_AuxTender` |
+| Build everything, check it, zip it | `bash build.sh` (about 30 s) → `build/S282_AuxTender` and `build/S282_AuxTender_<version>.zip` |
 | Install | copy that folder into the game's `Mods` folder, with the game closed |
 | Shapes, beam, pipes, deck | `tools/model.py` |
 | Car, lamp, hatch, couplers | `UnityProject/Assets/Editor/AuxTenderBuild.cs` |
@@ -13,7 +13,7 @@ companion DLL. Local repository only: nothing here has been pushed or published.
 | Pictures without the game | `tools/preview.py alone / coupled / close / lods 1` → `work/render` |
 | Bundle checks | `tools/check.py build/S282_AuxTender` |
 
-On a fresh clone: import the Car Creator kit 3.1.11 into `UnityProject/Assets/CarCreator`, then run
+On a fresh clone: put `PY="path to a Python with UnityPy, numpy and Pillow"` in `local.env`, import the Car Creator kit 3.1.11 into `UnityProject/Assets/CarCreator`, then run
 `tools/extract.py` once to copy the stock tender out of your own game into `work/stock`
 (and the `SleeperNew` texture to `work/stock/SleeperNew_d.png`, for previews only).
 
@@ -24,7 +24,7 @@ On a fresh clone: import the Car Creator kit 3.1.11 into `UnityProject/Assets/Ca
 - Oak beam in place of front buffers. The front couples 20 cm closer than normal, and the other
   car's buffers rest on the beam about 7 cm squashed.
 - Couples to anything. Coupled beam-first to the back of any tender, or the bunker end of any tank engine, it tops
-  that vehicle's water up at 50 L/s. A chimney end is never fed (James's decision). The two pipes show only while feeding.
+  that vehicle's water up at 50 L/s. A chimney end is never fed (by design). The two pipes show only while feeding.
 - Float gauge: a red and white rod, 2 m out of the deck when full, down to its black line when empty. Entirely stock
   Car Loader parts (`IndicatorSliderProxy` + `IndicatorPortReaderProxy`) on the body, so it shows at any distance.
 - The lamp follows the lights of the car ahead, and lamps go out at any end whose air hose is joined, so the main
@@ -50,7 +50,7 @@ On a fresh clone: import the Car Creator kit 3.1.11 into `UnityProject/Assets/Ca
 - Names in the prefab copy the stock `LocoS282B`; Car Changer finds parts by those paths. Do not tidy them.
 - `Buffer_RL` holds the right-hand head: the rear rig faces backwards, and Car Loader pairs them by name.
 - Lengths live in `tools/model.py`.
-- The bundle contains shapes derived from the game's own tender. Settle that before any public release.
+- The bundle in the release zip contains shapes derived from the game's own tender. The repository itself holds no game files.
 
 ## State, 29 December 2026 (0.3.0)
 
