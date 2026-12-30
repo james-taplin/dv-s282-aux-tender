@@ -286,8 +286,7 @@ def rebuild(stock, straps=True):
         if is_slope_sheet(lo, hi) or lo[2] > -.8:
             continue  # coal slope, stoker doors, latches and the cab drawbar
         if is_rail(lo, hi):
-            out += carry_forward(part)
-            continue
+            continue  # see railings()
         out.append(part)
         if hi[2] < -7 and lo[2] > -8.2 and not is_ladder(lo, hi) and not is_lamp(lo, hi):
             if hi[2] - lo[2] > .5 and hi[0] < .45 and hi[1] < 1.25:
@@ -308,6 +307,12 @@ def rebuild(stock, straps=True):
         for at in joints:
             out.append(atlas.strip((-INNER, DECK, at), (INNER + RIGHT, DECK, at), .11, (0, 1, 0)))
     return join(*out)
+
+
+def railings(stock):
+    """Both side rails from the same part, apart from the body so they can be hidden."""
+    rest = split_shell(components(stock))[1]
+    return join(*(piece for part in rest if is_rail(*bounds(part)) for piece in carry_forward(part)))
 
 
 def hide_lamp_patch(front):
@@ -629,6 +634,7 @@ def main():
     for lod, suffix in ((0, ''), (1, '_LOD1')):
         stems = mesh(f'{root}LOD{lod}/s282_tender_buffer_stems{suffix}')
         done.append(save(f'stems_LOD{lod}', [(BODY, stems)]))
+        done.append(save(f'rails_LOD{lod}', [(BODY, railings(mesh(f'{root}LOD{lod}/s282_tender{suffix}')))]))
         # The handbrake column and its fixings, moved up to the new front wall.
         column = [c for c in components(mesh(f'{root}LOD{lod}/s282_tender_cab{suffix}'))
                   if bounds(c)[0][0] > -1.09 and bounds(c)[1][0] < -.81 and bounds(c)[0][1] > 1.3]
@@ -642,8 +648,9 @@ def main():
         head = mesh(f'LocoS282B/[buffers]/Buffer_{side}')
         done.append(save(f'Buffer_{side}', [(BODY, head)]))
     for kind, name in (('walkable', 'player'), ('items', 'items')):
-        soup = rebuild(mesh(f'LocoS282B/[colliders]/[{kind}]/MeshCollider', 'MeshCollider'), straps=False)
-        done.append(save(f'collider_{kind}', [('', dedupe(join(soup, beam_block())))]))
+        soup = mesh(f'LocoS282B/[colliders]/[{kind}]/MeshCollider', 'MeshCollider')
+        done.append(save(f'collider_{kind}', [('', dedupe(join(rebuild(soup, straps=False), beam_block())))]))
+        done.append(save(f'rails_{kind}', [('', dedupe(railings(soup)))]))
     litres = volume()
     print(f'plated volume {litres:.0f} L')
     (OUT / 'geometry.json').write_text(json.dumps(dict(

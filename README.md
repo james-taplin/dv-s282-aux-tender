@@ -16,12 +16,15 @@ A water-only auxiliary tender for the S282, as a rolling stock mod for Derail Va
 1. Install these first:
    - [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) 0.27.3 or newer
    - [Custom Car Loader](https://www.nexusmods.com/derailvalley/mods/324) 3.1.12 or newer
-2. Download `S282_AuxTender_0.3.0.zip` from [Releases](https://github.com/james-taplin/dv-s282-aux-tender/releases/latest).
+2. Download `S282_AuxTender_0.4.0.zip` from [Releases](https://github.com/james-taplin/dv-s282-aux-tender/releases/latest).
 3. Close the game. Open Unity Mod Manager, choose Derail Valley, and drop the ZIP on the **Mods** tab.
 
 By hand: copy the `S282_AuxTender` folder from the ZIP into `Derail Valley\Mods`.
 
-DV Car Changer is optional. With it, S282 tender lamp options such as triple lamps are offered on the aux tender too. Options that replace the tender's body, hatch, water or coal are not.
+Two optional mods add to it:
+
+- **DV Car Changer**: a No Railings option, and S282 tender lamp options such as triple lamps. Options that replace the tender's body, hatch, water or coal are not offered.
+- **Skin Manager**: every skin made for the S282 tender can be used on the aux tender.
 
 ## Using it
 
@@ -38,11 +41,13 @@ Good to know:
 
 ## Status
 
-0.3.0 passes its offline checks but has not been tested in the game yet. Reports are welcome in [Issues](https://github.com/james-taplin/dv-s282-aux-tender/issues).
+0.4.0 fixes a fault that broke every earlier version: the game gave up on the tender half way through spawning it, so it had no walkable colliders, no hatch lid and no working water. If you have 0.3.0, please update. Tenders spawned with an older version should be deleted and spawned again.
+
+It passes its offline checks but has not been tested in the game yet. Reports are welcome in [Issues](https://github.com/james-taplin/dv-s282-aux-tender/issues).
 
 ## Building from source
 
-See [START HERE.md](START%20HERE.md). You need Unity 2019.4.40f1, the .NET SDK, Git Bash, Python and your own copy of the game with Custom Car Loader and DV Car Changer. No game files are in this repository: the build takes the stock tender from your installation.
+See [START HERE.md](START%20HERE.md). You need Unity 2019.4.40f1, the .NET SDK, Git Bash, Python and your own copy of the game with Custom Car Loader, DV Car Changer and Skin Manager. No game files are in this repository: the build takes the stock tender from your installation.
 
 ## Credits
 

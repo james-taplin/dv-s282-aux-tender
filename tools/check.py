@@ -82,6 +82,17 @@ check('water only, spawns full', count(nodes, 'ResourceContainerProxy') == 1 and
       water['capacity'] == water['defaultValue'] == spec['capacity'], f"{water['capacity']:.0f} L")
 check('simulation is a tank, a hatch and a lamp switch', not [n.name for n in car['[sim]'].walk()
       if any(w in n.name.lower() for w in ('coal', 'dynamo', 'electronicsfuse'))])
+# The game builds its simulation from this list and abandons the car on a repeat,
+# leaving no walkable colliders, no hatch and no brakes: that was 0.3.0.
+parts = {part.path_id: data for n in car['[sim]'].walk() for name, part in n.parts if name == 'MonoBehaviour'
+         for data in [part.deref().read_typetree()] if 'ID' in data}
+order = [entry['m_PathID'] for entry in car['[sim]'].one('SimConnectionsDefinitionProxy')['executionOrder']]
+ids = [parts[i]['ID'] for i in order]
+check('each simulation part listed exactly once', sorted(order) == sorted(parts) and len(set(ids)) == len(ids), ', '.join(ids))
+ports = {value for n in nodes + inside for name, part in n.parts if name == 'MonoBehaviour'
+         for key, value in part.deref().read_typetree().items()
+         if key in ('portId', 'providerPortId', 'consumerPortId', 'headlightControlFrontId', 'headlightControlRearId', 'powerFuseId') and value}
+check('every control reference has its part', ports and {p.split('.')[0] for p in ports} <= set(ids), f'{len(ports)} references')
 links = [n.name for n in nodes for kind in ('BroadcastPortValueProviderProxy', 'BroadcastPortValueConsumerProxy') for _ in n.get(kind)]
 check('only water is linked to the engine', links and set(links) == {'water'}, f'{len(links)} links')
 check('one service collider, on the main box', count(nodes, 'ServiceCollider') == 1 and
@@ -93,6 +104,20 @@ check('one filling point, for water', len(receivers) == 1 and
 check('one working hatch', count(inside, 'LeverProxy') == 1 and
       ext['TenderShaft/C_TenderShaft'].one('InteractablePortFeederProxy')['portId'] == 'hatch.EXT_IN')
 check('handbrake and brake release', '[brake s282]' in ext.children and '[brake release]' in ext.children)
+
+# Colliders: Car Loader wants these three groups off in the prefab, the game turns them on nearby
+def solid(node):
+    mesh = node.one('MeshCollider').m_Mesh.read()
+    return mesh.m_IsReadable and mesh.m_VertexData.m_VertexCount > 0
+groups = car['[colliders]']
+check('walkable and item colliders', all(solid(groups[f'[{kind}]/{part}']) for kind in ('walkable', 'items') for part in ('MeshCollider', 'aux_railings')))
+check('collider groups start as the game expects', groups['[collision]'].active and
+      not any(groups[f'[{kind}]'].active for kind in ('walkable', 'items', 'camera dampening')))
+lid = next(ext['TenderShaft/C_TenderShaft/model'].get('MeshFilter')).m_Mesh.read().m_LocalAABB
+shaft, door = ext['TenderShaft'].local, ext['TenderShaft/C_TenderShaft'].local
+check('hatch lid closed over the filling point', near(shaft[1] + door[1], 3.044) and lid.m_Extent.x > .8 and
+      abs(shaft[2] + door[2] + lid.m_Center.z - receivers[0].local[2]) < .05)
+check('railings can be hidden', sum(n.name == 'aux_railings' for n in nodes) == 4)
 
 # Couplers and beam
 front, rear = car['[coupler_rig_front]'], car['[coupler_rig_rear]']

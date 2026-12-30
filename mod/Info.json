@@ -1,12 +1,12 @@
 {
   "Id": "S282_AuxTender",
   "DisplayName": "S282 Aux Tender",
-  "Version": "0.3.0",
+  "Version": "0.4.0",
   "Author": "JimTaplin",
   "HomePage": "https://github.com/james-taplin/dv-s282-aux-tender",
   "ManagerVersion": "0.27.3",
   "Requirements": ["DVCustomCarLoader"],
-  "LoadAfter": ["DVCustomCarLoader", "DVCarChanger", "S282ExtraLamps", "CruzLocoTweaks"],
+  "LoadAfter": ["DVCustomCarLoader", "SkinManagerMod", "DVCarChanger", "S282ExtraLamps", "CruzLocoTweaks"],
   "AssemblyName": "S282AuxTender.dll",
   "EntryMethod": "S282AuxTender.Mod.Load"
 }

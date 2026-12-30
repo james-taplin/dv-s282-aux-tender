@@ -10,6 +10,7 @@ using CCL.Types.Proxies;
 using CCL.Types.Proxies.Controls;
 using CCL.Types.Proxies.Indicators;
 using CCL.Types.Proxies.Interaction;
+using CCL.Types.Proxies.Ports;
 using CCL.Types.Proxies.Resources;
 using UnityEditor;
 using UnityEngine;
@@ -21,7 +22,7 @@ using Object = UnityEngine.Object;
 /// path (Car Changer packs such as S282 Extra Lamps) find what they expect.
 public static class AuxTenderBuild
 {
-    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.3.0";
+    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.4.0";
     private const float DryMass = 22000f;
     private const string Generated = "Assets/AuxTenderGeometry", Folder = "Assets/_CCL_CARS/" + Name;
     private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic |
@@ -145,6 +146,7 @@ public static class AuxTenderBuild
             {
                 parts.Add(Draw(group, "s282_tender_buffer_stems" + end, "stems_LOD" + lod));
                 parts.Add(Draw(group, "s282_tender_cab" + end, "cab_LOD" + lod));
+                parts.Add(Draw(group, "aux_railings", "rails_LOD" + lod));
             }
             parts.Add(Draw(group, "s282_tender" + end, "body_LOD" + lod));
             parts.Add(Draw(group, "aux_oak_beam" + end, "beam_LOD" + Mathf.Min(lod, 2)));
@@ -203,8 +205,9 @@ public static class AuxTenderBuild
         Child(groups.Find("[camera dampening]"), "Cube", new Vector3(0, 1.971f, spec.mid)).gameObject
             .AddComponent<BoxCollider>().size = new Vector3(3.002f, 3.060f, 7.5f);
         foreach (string kind in new[] { "walkable", "items" })
-            Child(groups.Find($"[{kind}]"), "MeshCollider", Vector3.zero).gameObject
-                .AddComponent<MeshCollider>().sharedMesh = meshes["collider_" + kind];
+            foreach (string part in new[] { "MeshCollider", "aux_railings" })
+                Child(groups.Find($"[{kind}]"), part, Vector3.zero).gameObject.AddComponent<MeshCollider>()
+                    .sharedMesh = meshes[(part == "aux_railings" ? "rails_" : "collider_") + kind];
 
         var ladders = Child(groups.Find("[walkable]"), "Ladders", Vector3.zero);
         foreach (var stock in spec.ladders)
@@ -288,8 +291,7 @@ public static class AuxTenderBuild
 
         var hatch = Child(sim, "hatch", Vector3.zero).gameObject.AddComponent<ExternalControlDefinitionProxy>();
         hatch.ID = "hatch";
-        hatch.saveState = true;
-        order.Add(hatch);
+        hatch.saveState = true;  // the kit has already added it to the order
 
         definition.GetType().GetMethod("OnValidate", Flags).Invoke(definition, null);
     }
@@ -523,6 +525,11 @@ public static class AuxTenderBuild
         var definition = sim.GetComponent("SimConnectionsDefinitionProxy");
         foreach (Component part in (IList)definition.GetType().GetField("executionOrder", Flags).GetValue(definition))
             Require(part != null, "Empty entry in the simulation order.");
+        // One entry too many and the game gives up on the car half way through spawning it.
+        var order = ((IList)definition.GetType().GetField("executionOrder", Flags).GetValue(definition)).Cast<SimComponentDefinitionProxy>().ToArray();
+        Require(order.Select(part => part.ID).Distinct().Count() == order.Length &&
+                order.Length == sim.GetComponentsInChildren<SimComponentDefinitionProxy>(true).Length,
+                "Every simulation part must be in the order exactly once: " + string.Join(", ", order.Select(part => part.ID)));
         foreach (var broadcast in root.GetComponentsInChildren<MonoBehaviour>(true).Where(c => c.GetType().Name.StartsWith("BroadcastPort")))
             Debug.Log(broadcast.GetType().Name + " " + string.Join(" ", broadcast.GetType().GetFields(Flags)
                 .Where(f => f.DeclaringType == broadcast.GetType()).Select(f => f.Name + "=" + f.GetValue(broadcast))));

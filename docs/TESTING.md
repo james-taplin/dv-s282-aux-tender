@@ -1,5 +1,6 @@
 # First test in the game
 
+0. **First of all:** walk on the deck and open the hatch. Both failed in every version before 0.4.0. Use a freshly spawned tender.
 1. Spawn an S282 with its tender, then an S282 Aux Tender behind it, oak beam towards the engine.
 2. **Beam:** couple and tighten. The tender's buffers should rest on the oak, slightly squashed, not sunk into it.
    Push it gently, then try a tight curve.
@@ -9,7 +10,9 @@
    **Gauge:** the striped rod stands 2 m out of the deck when full and sinks as the aux empties. Check it from a distance too.
 5. **Lights:** join the air hose between the tenders, dynamo on, rear lights on. Only the aux should be lit, and it should
    go out with the dynamo. Uncouple it, and the main tender's should come back.
-6. **Lamps:** in Car Changer's radio mode the aux should offer Triple Lamps and not Euro Tender.
+6. **Options:** in Car Changer's radio mode the aux should offer No Railings and Triple Lamps, and not Euro Tender. With No
+   Railings on, the side rails go and you can walk through where they were; turning it off brings them back.
+   **Skins:** Skin Manager's radio mode should list the same skins as for the S282 tender. Check the hatch lid takes the skin too.
 7. **Service:** open the hatch and fill it at a water tower. Then try a service station.
 8. **Walkabout:** ladders at both ends, deck, railings, handbrake, brake release.
 9. Save, reload, and check that the water level and lamps come back.

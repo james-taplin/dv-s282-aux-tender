@@ -37,10 +37,11 @@ tex['SleeperNew'] = str(W / 'stock/SleeperNew_d.png')
 tex['FloatRod'] = str(W / 'geometry/FloatRod.png')
 
 
-def aux(lod=0, pipes=True, water=1):
+def aux(lod=0, pipes=True, water=1, rails=True):
     parts = [dict(file=str(W / 'geometry' / m['file']), materials=m['materials']) for m in geo['meshes']
              if (m['name'].endswith(f'LOD{lod}') or m['name'].startswith('Buffer_'))
-             and not m['name'].startswith('gauge') and (pipes or not m['name'].startswith('pipes'))]
+             and not m['name'].startswith('gauge') and (pipes or not m['name'].startswith('pipes'))
+             and (rails or not m['name'].startswith('rails'))]
     rod = dict(np.load(W / f'geometry/gauge_LOD{min(lod, 1)}.npz'))
     rod['p'] = rod['p'] + (0, geo['stroke'] * water, 0)
     np.savez(R / f'rod_{water}.npz', **rod)
@@ -73,6 +74,8 @@ def view(name, eye, at, **k):
 
 
 SCENES = dict(
+    railings=(lambda: aux(pipes=False), [view('rails_on', [5.2, 6.2, 3.6], [0, 2.4, -3.4], lens=36)]),
+    norailings=(lambda: aux(pipes=False, rails=False), [view('rails_off', [5.2, 6.2, 3.6], [0, 2.4, -3.4], lens=36)]),
     alone=(lambda: aux(pipes=False), [
         view('aux_front', [4.6, 3.9, 6.0], [0, 1.6, -2.4], lens=38),
         view('aux_top', [5.2, 8.2, -9.5], [0, 2.4, -3.9], lens=40),

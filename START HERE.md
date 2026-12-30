@@ -9,7 +9,7 @@ companion DLL. Published at https://github.com/james-taplin/dv-s282-aux-tender; 
 | Install | copy that folder into the game's `Mods` folder, with the game closed |
 | Shapes, beam, pipes, deck | `tools/model.py` |
 | Car, lamp, hatch, couplers | `UnityProject/Assets/Editor/AuxTenderBuild.cs` |
-| Water feed, pipes, lamp options | `src/AuxTender.cs` (about 100 lines, one patch) |
+| Water feed, pipes, Car Changer options, skins | `src/AuxTender.cs` (about 160 lines, one patch) |
 | Pictures without the game | `tools/preview.py alone / coupled / close / lods 1` → `work/render` |
 | Bundle checks | `tools/check.py build/S282_AuxTender` |
 
@@ -31,13 +31,19 @@ On a fresh clone: put `PY="path to a Python with UnityPy, numpy and Pillow"` in 
   tender's rear lights go dark. That is Car Loader's own `NoCableHeadlightsController`. A wagon hosed on behind darkens
   the aux's lamp too.
 - Car Changer: the S282 tender's options are offered here too, except any that replace the body, hatch, water or
-  coal. That rules out Cruzer's Euro Tender.
+  coal. That rules out Cruzer's Euro Tender. One more is made in the script: No Railings, which switches off the
+  `aux_railings` parts on the body and in both collider groups.
+- Skin Manager: files skins by vehicle, so the script lets this tender share every skin filed under `LocoS282B`. A skin
+  made for `S282_AuxTender` itself wins.
 
 ## Things worth knowing
 
 - **Direction matters.** The beam end must face the engine. Turned round it is just a wagon.
-- **Stock parts first.** The script holds only what has no stock part: water transfer, showing the pipes, offering the
-  lamps. 0.3.0 removed three patches and the lamp and beam code the game or Car Loader already covered.
+- **Stock parts first.** The script holds only what has no stock part: water transfer, showing the pipes, the
+  Car Changer options and the skins. 0.3.0 removed three patches and the lamp and beam code the game or Car Loader already covered.
+- **The simulation list must name each part once.** The kit adds a part to it as soon as the component is created; adding it
+  again makes the game throw in `TrainCar.Awake`, and everything after that is missing: walkable colliders, hatch, water,
+  brakes. Every version before 0.4.0 did this with the hatch. `check.py` and the Unity build both stop on it now.
 - The beam has no collider of its own for other cars: the game puts a solid buffer block behind every coupler and drops
   it once the chain is tight. The squash is stock too, set by the front anchors' reach: right when tight, a few cm out
   otherwise.
@@ -52,7 +58,7 @@ On a fresh clone: put `PY="path to a Python with UnityPy, numpy and Pillow"` in 
 - Lengths live in `tools/model.py`.
 - The bundle in the release zip contains shapes derived from the game's own tender. The repository itself holds no game files.
 
-## State, 29 December 2026 (0.3.0)
+## State, 30 December 2026 (0.4.0)
 
-Built, checked offline (31 checks; 261 other vehicle models measured for coupling clearance), installed. 0.1.0 and 0.2.0 have loaded in the game without errors;
-**0.3.0 has not been run yet.** See `docs/TESTING.md`.
+Built, checked offline (37 checks; 261 other vehicle models measured for coupling clearance), installed locally. A tester's log
+showed the doubled hatch; the published 0.3.0 still has it. **0.4.0 has not been run in the game yet.** See `docs/TESTING.md`.
