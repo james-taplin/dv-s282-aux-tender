@@ -33,6 +33,8 @@ On a fresh clone: put `PY="path to a Python with UnityPy, numpy and Pillow"` in 
 - Car Changer: the S282 tender's options are offered here too, except any that replace the body, hatch, water or
   coal. That rules out Cruzer's Euro Tender. One more is made in the script: No Railings, which switches off the
   `aux_railings` parts on the body and in both collider groups.
+- Career: a Car Loader work train, 15,000 to buy and free to summon, the same as the Vander tenders. Three settings on the
+  livery, no script. The game keeps one per vehicle type and summoning again moves it.
 - Skin Manager: files skins by vehicle, so the script lets this tender share every skin filed under `LocoS282B`. A skin
   made for `S282_AuxTender` itself wins.
 
@@ -58,7 +60,7 @@ On a fresh clone: put `PY="path to a Python with UnityPy, numpy and Pillow"` in 
 - Lengths live in `tools/model.py`.
 - The bundle in the release zip contains shapes derived from the game's own tender. The repository itself holds no game files.
 
-## State, 30 December 2026 (0.4.0)
+## State, 30 December 2026 (0.5.0)
 
-Built, checked offline (37 checks; 261 other vehicle models measured for coupling clearance), installed locally. A tester's log
-showed the doubled hatch; the published 0.3.0 still has it. **0.4.0 has not been run in the game yet.** See `docs/TESTING.md`.
+Built, checked offline (38 checks; 261 other vehicle models measured for coupling clearance), installed locally. A tester's log
+showed the doubled hatch; the published 0.3.0 still has it. **0.5.0 has not been run in the game yet.** See `docs/TESTING.md`.

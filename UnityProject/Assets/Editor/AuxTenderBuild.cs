@@ -22,7 +22,7 @@ using Object = UnityEngine.Object;
 /// path (Car Changer packs such as S282 Extra Lamps) find what they expect.
 public static class AuxTenderBuild
 {
-    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.4.0";
+    public const string Id = "S282_AuxTender", Name = "S282 Aux Tender", Version = "0.5.0";
     private const float DryMass = 22000f;
     private const string Generated = "Assets/AuxTenderGeometry", Folder = "Assets/_CCL_CARS/" + Name;
     private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic |
@@ -83,6 +83,11 @@ public static class AuxTenderBuild
         livery.BufferType = BufferType.Custom;
         livery.HideFrontCoupler = livery.HideBackCoupler = false;
         livery.FrontBogie = livery.RearBogie = BogieType.Default;  // the freight bogies the stock tender rides on
+
+        // Career: bought once on the comms radio, then summoned free, at the Vander tenders' price.
+        livery.UnlockableAsWorkTrain = true;
+        livery.UnlockPrice = 15000f;
+        livery.SummonPrice = 0f;
 
         placeholder = new Material(Shader.Find("Standard")) { color = new Color(.19f, .18f, .17f) };
         AssetDatabase.CreateAsset(placeholder, Generated + "/Placeholder.mat");

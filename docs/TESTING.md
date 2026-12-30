@@ -15,6 +15,9 @@
    **Skins:** Skin Manager's radio mode should list the same skins as for the S282 tender. Check the hatch lid takes the skin too.
 7. **Service:** open the hatch and fill it at a water tower. Then try a service station.
 8. **Walkabout:** ladders at both ends, deck, railings, handbrake, brake release.
-9. Save, reload, and check that the water level and lamps come back.
+9. **Career:** in the comms radio's CCL Work Trains mode the aux should be for sale at 15,000. Buy it, then summon it from the
+   normal work train mode: free, full of water. Summon it again elsewhere: the same tender moves, no second one appears.
+   Save and reload: still owned, not for sale again.
+10. Save, reload, and check that the water level and lamps come back.
 
 If something is wrong, the useful file is `Player.log`; search it for `AuxTender`.

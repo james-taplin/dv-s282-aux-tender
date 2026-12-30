@@ -1,7 +1,7 @@
 {
   "Id": "S282_AuxTender",
   "DisplayName": "S282 Aux Tender",
-  "Version": "0.4.0",
+  "Version": "0.5.0",
   "Author": "JimTaplin",
   "HomePage": "https://github.com/james-taplin/dv-s282-aux-tender",
   "ManagerVersion": "0.27.3",

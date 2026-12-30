@@ -82,6 +82,10 @@ check('water only, spawns full', count(nodes, 'ResourceContainerProxy') == 1 and
       water['capacity'] == water['defaultValue'] == spec['capacity'], f"{water['capacity']:.0f} L")
 check('simulation is a tank, a hatch and a lamp switch', not [n.name for n in car['[sim]'].walk()
       if any(w in n.name.lower() for w in ('coal', 'dynamo', 'electronicsfuse'))])
+livery = next(data for o in env.objects if o.type.name == 'MonoBehaviour'
+              for data in [o.read_typetree()] if 'UnlockableAsWorkTrain' in data)
+check('career work train', livery['id'] == ID and livery['UnlockableAsWorkTrain'] and not livery['LocoSpawnGroups'],
+      f"{livery['UnlockPrice']:.0f} to buy, {livery['SummonPrice']:.0f} to summon")
 # The game builds its simulation from this list and abandons the car on a repeat,
 # leaving no walkable colliders, no hatch and no brakes: that was 0.3.0.
 parts = {part.path_id: data for n in car['[sim]'].walk() for name, part in n.parts if name == 'MonoBehaviour'
